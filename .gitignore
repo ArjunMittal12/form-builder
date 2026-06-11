@@ -1,0 +1,8 @@
+node_modules/
+public/node_modules/
+*.log
+.env
+/.vscode
+dist/
+npm-debug.log*
+package-lock.json
