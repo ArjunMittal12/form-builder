@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Fill Form</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header>
+    <h1>Form Builder</h1>
+    <nav>
+        <a href="dashboard.html">Dashboard</a>
+        <a href="#" onclick="logout()">Logout</a>
+    </nav>
+</header>
+<div class="container" id="root">Loading...</div>
+
+<script src="js/api.js"></script>
+<script>
+requireLogin();
+const id = new URLSearchParams(location.search).get('id');
+let formData = null;
+
+// small helper to render a spinner
+function spinner() {
+    return `<div style="text-align:center;padding:40px"><div class="bar" style="display:inline-block;padding:8px 14px;border-radius:20px">Loading…</div></div>`;
+}
+
+(async () => {
+    try {
+        document.getElementById('root').innerHTML = spinner();
+        formData = await API.get('/api/forms/' + id);
+        render();
+    } catch (e) {
+        document.getElementById('root').innerHTML =
+            '<div class="error">' + e.message + '</div>';
+    }
+})();
+
+function render() {
+    const { form, questions, predicates, eligible, already_submitted } = formData;
+    let html = `<h2>${form.title}</h2><p>${form.description || ''}</p>`;
+    html += `<p style="font-size:13px;color:#667">
+        Closes: ${new Date(form.end_dt).toLocaleString()}</p>`;
+
+    if (predicates.length) {
+        html += '<div class="card"><b>Eligibility:</b> ' +
+            predicates.map(p => `${p.attribute} ${p.operator} ${p.value}`).join(' AND ') +
+            '</div>';
+    }
+
+    if (already_submitted) {
+        html += '<div class="success">You have already submitted this form.</div>';
+    } else if (!eligible) {
+        html += '<div class="error">You are not eligible for this form.</div>';
+    } else {
+        html += '<div id="error" class="error" style="display:none"></div>';
+        html += '<div id="success" class="success" style="display:none"></div>';
+        html += questions.map((q, i) => {
+            let input = '';
+            if (q.q_type === 'text') {
+                input = `<input type="text" id="q_${q.question_id}" placeholder="Enter text">`;
+            } else if (q.q_type === 'numeric') {
+                input = `<input type="number" id="q_${q.question_id}"
+                            ${q.min_val!=null?`min="${q.min_val}"`:''}
+                            ${q.max_val!=null?`max="${q.max_val}"`:''}
+                            placeholder="Enter number">`;
+            } else if (q.q_type === 'yesno') {
+                input = `<select id="q_${q.question_id}">
+                            <option value="">--</option>
+                            <option>Yes</option><option>No</option>
+                        </select>`;
+            } else if (q.q_type === 'mcq') {
+                input = q.options.map(o =>
+                    `<label><input type="radio" name="q_${q.question_id}" value="${o.option_id}"> ${o.opt_text}</label>`
+                ).join('<br>');
+            }
+                        return `<div class="card">
+                                <div style="display:flex;align-items:flex-start;gap:12px">
+                                    <div style="min-width:28px;background:#f1f5ff;color:var(--primary);border-radius:6px;text-align:center;padding:6px 8px;font-weight:700">${i+1}</div>
+                                    <div style="flex:1">
+                                        <label>${q.q_text} ${q.is_required?'<span style="color:#c0392b">*</span>':''}</label>
+                                        ${input}
+                                    </div>
+                                </div>
+                        </div>`;
+        }).join('');
+    html += '<button id="submitBtn" class="btn btn-primary" onclick="submitForm()">Submit</button>';
+    }
+    document.getElementById('root').innerHTML = html;
+}
+
+async function submitForm() {
+    const btn = document.getElementById('submitBtn');
+    try {
+        btn.disabled = true; btn.textContent = 'Submitting…';
+        // validate required
+        for (const q of formData.questions) {
+            if (q.is_required) {
+                const el = document.getElementById('q_' + q.question_id);
+                if (!el) continue;
+                const val = (el.type === 'radio' || el.type === 'checkbox') ?
+                    (document.querySelector(`input[name="q_${q.question_id}"]:checked`) ? 'y' : '') : el.value;
+                if (!val || val === '') throw new Error('Please fill all required fields');
+            }
+        }
+
+        const answers = formData.questions.map(q => {
+            const a = { question_id: q.question_id };
+            if (q.q_type === 'text') {
+                a.ans_text = document.getElementById('q_' + q.question_id).value;
+            } else if (q.q_type === 'numeric') {
+                const v = document.getElementById('q_' + q.question_id).value;
+                a.ans_numeric = v === '' ? null : +v;
+            } else if (q.q_type === 'yesno') {
+                a.ans_text = document.getElementById('q_' + q.question_id).value;
+            } else if (q.q_type === 'mcq') {
+                const sel = document.querySelector(`input[name="q_${q.question_id}"]:checked`);
+                a.ans_option_id = sel ? +sel.value : null;
+            }
+            return a;
+        });
+
+        await API.post('/api/responses', { form_id: +id, answers });
+        showSuccess('Submitted! Redirecting…');
+        setTimeout(() => location.href = 'dashboard.html', 900);
+    } catch (e) { showError(e.message); }
+    finally { btn.disabled = false; btn.textContent = 'Submit'; }
+}
+</script>
+</body>
+</html>

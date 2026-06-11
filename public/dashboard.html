@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Dashboard</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header>
+    <h1>Form Builder</h1>
+    <nav>
+        <a href="dashboard.html">Dashboard</a>
+        <a href="builder.html">+ New Form</a>
+        <a href="#" onclick="logout()">Logout</a>
+    </nav>
+</header>
+<div class="container">
+    <h2>All Forms</h2>
+    <div id="error" class="error" style="display:none"></div>
+    <div id="list"></div>
+</div>
+
+<script src="js/api.js"></script>
+<script>
+requireLogin();
+(async () => {
+    try {
+        const forms = await API.get('/api/forms');
+        const list = document.getElementById('list');
+        if (!forms.length) { list.innerHTML = '<p>No forms yet.</p>'; return; }
+        list.innerHTML = forms.map(f => {
+            const expired = new Date(f.end_dt) < new Date() || f.is_locked;
+            const tag = expired
+                ? '<span class="tag locked">Closed</span>'
+                : '<span class="tag live">Open</span>';
+            const mand = f.is_mandatory ? '<span class="tag">Mandatory</span>' : '';
+            return `
+              <div class="card">
+                <h3 style="margin:0 0 6px">${f.title} ${tag}${mand}</h3>
+                <div style="font-size:13px;color:#667">By ${f.creator_name}
+                    · Closes ${new Date(f.end_dt).toLocaleString()}</div>
+                                <p style="margin:8px 0">${f.description || ''}</p>
+                                <div style="display:flex;gap:8px;margin-top:8px">
+                                    <a href="fill.html?id=${f.form_id}"><button class="btn btn-primary">Open / Fill</button></a>
+                                    <a href="stats.html?id=${f.form_id}"><button class="btn btn-secondary">Stats</button></a>
+                                </div>
+              </div>`;
+        }).join('');
+    } catch (e) { showError(e.message); }
+})();
+</script>
+</body>
+</html>

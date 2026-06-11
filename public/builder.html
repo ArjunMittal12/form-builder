@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Create Form</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header>
+    <h1>Form Builder</h1>
+    <nav>
+        <a href="dashboard.html">Dashboard</a>
+        <a href="#" onclick="logout()">Logout</a>
+    </nav>
+</header>
+<div class="container">
+    <h2>Create a New Form</h2>
+    <div id="error"   class="error"   style="display:none"></div>
+    <div id="success" class="success" style="display:none"></div>
+
+    <label>Title</label><input type="text" id="title">
+    <label>Description</label><textarea id="desc"></textarea>
+    <div class="row">
+        <div><label>Start</label><input type="datetime-local" id="start_dt"></div>
+        <div><label>End (deadline)</label><input type="datetime-local" id="end_dt"></div>
+    </div>
+    <label><input type="checkbox" id="realtime"> Show statistics in real time</label>
+    <label><input type="checkbox" id="mandatory"> Mark as mandatory (track non-responders)</label>
+
+    <h3>Eligibility predicates (REQ 2)</h3>
+    <div id="preds"></div>
+    <button class="secondary" onclick="addPred()">+ Add predicate</button>
+
+    <h3>Questions</h3>
+    <div id="questions"></div>
+    <button class="secondary" onclick="addQuestion()">+ Add question</button>
+
+    <hr>
+    <button onclick="saveForm()">Save Form</button>
+</div>
+
+<script src="js/api.js"></script>
+<script>
+requireLogin();
+
+let preds = [];
+let questions = [];
+
+function addPred() {
+    preds.push({ attribute: 'department', operator: '=', value: '' });
+    renderPreds();
+}
+function renderPreds() {
+    document.getElementById('preds').innerHTML = preds.map((p, i) => `
+        <div class="card">
+            <div class="row">
+                <select onchange="preds[${i}].attribute=this.value">
+                    <option ${p.attribute==='department'?'selected':''}>department</option>
+                    <option ${p.attribute==='year'?'selected':''}>year</option>
+                    <option ${p.attribute==='age'?'selected':''}>age</option>
+                </select>
+                <select onchange="preds[${i}].operator=this.value">
+                    ${['=','!=','>','<','>=','<='].map(o =>
+                        `<option ${p.operator===o?'selected':''}>${o}</option>`).join('')}
+                </select>
+                <input type="text" value="${p.value}" oninput="preds[${i}].value=this.value">
+                <button class="danger" onclick="preds.splice(${i},1);renderPreds()">×</button>
+            </div>
+        </div>`).join('');
+}
+
+function addQuestion() {
+    questions.push({
+        q_text: '', q_type: 'text', is_required: true,
+        min_val: null, max_val: null, min_len: null, max_len: null,
+        options: ['', '']
+    });
+    renderQuestions();
+}
+function renderQuestions() {
+    document.getElementById('questions').innerHTML = questions.map((q, i) => `
+        <div class="card">
+            <div class="row">
+                <div style="flex:3"><label>Question</label>
+                    <input type="text" value="${q.q_text}" oninput="questions[${i}].q_text=this.value"></div>
+                <div><label>Type</label>
+                    <select onchange="questions[${i}].q_type=this.value;renderQuestions()">
+                        <option value="text"    ${q.q_type==='text'?'selected':''}>Text</option>
+                        <option value="numeric" ${q.q_type==='numeric'?'selected':''}>Numeric</option>
+                        <option value="mcq"     ${q.q_type==='mcq'?'selected':''}>Multiple choice</option>
+                        <option value="yesno"   ${q.q_type==='yesno'?'selected':''}>Yes / No</option>
+                    </select>
+                </div>
+            </div>
+            <label><input type="checkbox" ${q.is_required?'checked':''}
+                          onchange="questions[${i}].is_required=this.checked"> Required</label>
+            ${q.q_type==='numeric' ? `
+                <div class="row">
+                    <div><label>Min value</label>
+                        <input type="number" oninput="questions[${i}].min_val=this.value===''?null:+this.value"></div>
+                    <div><label>Max value</label>
+                        <input type="number" oninput="questions[${i}].max_val=this.value===''?null:+this.value"></div>
+                </div>` : ''}
+            ${q.q_type==='text' ? `
+                <div class="row">
+                    <div><label>Min length</label>
+                        <input type="number" oninput="questions[${i}].min_len=this.value===''?null:+this.value"></div>
+                    <div><label>Max length</label>
+                        <input type="number" oninput="questions[${i}].max_len=this.value===''?null:+this.value"></div>
+                </div>` : ''}
+            ${q.q_type==='mcq' ? `
+                <label>Options (comma-separated)</label>
+                <input type="text" value="${q.options.join(',')}"
+                       oninput="questions[${i}].options=this.value.split(',').map(s=>s.trim())">
+                ` : ''}
+            <button class="danger" onclick="questions.splice(${i},1);renderQuestions()">Remove question</button>
+        </div>`).join('');
+}
+
+async function saveForm() {
+    try {
+        const body = {
+            title: title.value,
+            description: desc.value,
+            start_dt: start_dt.value.replace('T',' '),
+            end_dt:   end_dt.value.replace('T',' '),
+            show_stats_realtime: realtime.checked,
+            is_mandatory: mandatory.checked,
+            questions, predicates: preds
+        };
+        const r = await API.post('/api/forms', body);
+        showSuccess('Form created (id ' + r.form_id + '). Going to dashboard...');
+        setTimeout(() => location.href = 'dashboard.html', 900);
+    } catch (e) { showError(e.message); }
+}
+</script>
+</body>
+</html>

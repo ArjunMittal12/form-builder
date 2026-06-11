@@ -1,0 +1,62 @@
+{
+  "users": [
+    {
+      "id": 1,
+      "username": "alice",
+      "password": "pass",
+      "role": "respondent"
+    },
+    {
+      "id": 2,
+      "username": "charlie",
+      "password": "charliepass",
+      "role": "respondent"
+    },
+    {
+      "id": 3,
+      "username": "tester",
+      "password": "testpass",
+      "role": "respondent"
+    },
+    {
+      "id": 4,
+      "username": "arjun",
+      "password": "ar123",
+      "role": "respondent"
+    }
+  ],
+  "forms": [
+    {
+      "form_id": 1,
+      "title": "Sample Feedback",
+      "description": "Tell us about your experience",
+      "end_dt": "2026-06-18T12:27:23.524Z"
+    }
+  ],
+  "questions": [
+    {
+      "question_id": 11,
+      "form_id": 1,
+      "q_text": "Your name",
+      "q_type": "text",
+      "is_required": true
+    },
+    {
+      "question_id": 12,
+      "form_id": 1,
+      "q_text": "Rating (1-5)",
+      "q_type": "numeric",
+      "min_val": 1,
+      "max_val": 5,
+      "is_required": true
+    },
+    {
+      "question_id": 13,
+      "form_id": 1,
+      "q_text": "Would you recommend us?",
+      "q_type": "yesno",
+      "is_required": true
+    }
+  ],
+  "responses": []
+}

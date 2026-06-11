@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Statistics</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header>
+    <h1>Form Builder</h1>
+    <nav>
+        <a href="dashboard.html">Dashboard</a>
+        <a href="#" onclick="logout()">Logout</a>
+    </nav>
+</header>
+<div class="container" id="root">Loading...</div>
+
+<script src="js/api.js"></script>
+<script>
+requireLogin();
+const id = new URLSearchParams(location.search).get('id');
+
+(async () => {
+    const root = document.getElementById('root');
+    try {
+        const s = await API.get('/api/forms/' + id + '/stats');
+        let html = `<h2>${s.form.title} — Statistics</h2>
+                    <p><b>Total responses:</b> ${s.total}</p>`;
+
+        if (s.numeric.length) {
+            html += '<h3>Numeric questions</h3><table><tr><th>Question</th><th>Count</th><th>Avg</th><th>Min</th><th>Max</th></tr>';
+            html += s.numeric.map(n =>
+                `<tr><td>${n.q_text}</td><td>${n.response_count}</td><td>${n.avg_value ?? '-'}</td><td>${n.min_value ?? '-'}</td><td>${n.max_value ?? '-'}</td></tr>`
+            ).join('');
+            html += '</table>';
+        }
+
+        if (s.mcq.length) {
+            const grouped = {};
+            s.mcq.forEach(m => {
+                grouped[m.q_text] = grouped[m.q_text] || [];
+                grouped[m.q_text].push(m);
+            });
+            html += '<h3>Multiple-choice questions</h3>';
+            for (const q in grouped) {
+                const max = Math.max(1, ...grouped[q].map(o => o.vote_count));
+                html += `<div class="card"><b>${q}</b>` + grouped[q].map(o =>
+                    `<div style="margin:6px 0">
+                        <div style="font-size:13px">${o.opt_text} (${o.vote_count})</div>
+                        <div class="bar" style="width:${(o.vote_count/max)*100}%">${o.vote_count}</div>
+                    </div>`).join('') + '</div>';
+            }
+        }
+
+        if (s.yesno.length) {
+            html += '<h3>Yes / No questions</h3><table><tr><th>Question</th><th>Yes</th><th>No</th></tr>';
+            html += s.yesno.map(y =>
+                `<tr><td>${y.q_text}</td><td>${y.yes_count||0}</td><td>${y.no_count||0}</td></tr>`).join('');
+            html += '</table>';
+        }
+
+        // non-responders (only creator can see; the API returns 403 otherwise)
+        try {
+            const nr = await API.get('/api/forms/' + id + '/non-responders');
+            if (nr.length) {
+                html += '<h3>Pending Submissions (non-responders)</h3><table><tr><th>User</th><th>Email</th></tr>';
+                html += nr.map(u => `<tr><td>${u.username}</td><td>${u.email}</td></tr>`).join('');
+                html += '</table>';
+            } else {
+                html += '<h3>Pending Submissions</h3><p>None — everyone has responded.</p>';
+            }
+        } catch (e) { /* not creator, skip */ }
+
+        root.innerHTML = html;
+    } catch (e) {
+        root.innerHTML = '<div class="error">' + e.message + '</div>';
+    }
+})();
+</script>
+</body>
+</html>
