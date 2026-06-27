@@ -131,3 +131,4 @@ Then open **http://localhost:3000** in your browser.
 | Event doesn't run | `SET GLOBAL event_scheduler = ON;` (also set in schema.sql) |
 | Trigger error on submit | That's the point — it means REQ 3/4 enforcement is working |
 | `Access denied` on connect | Check `.env` credentials and that the `form_builder` database exists |
+Arjun Mittal
